@@ -1,5 +1,7 @@
-name: Build APK
-on: [push, workflow_dispatch]
+name: Release APK
+on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,8 +15,12 @@ jobs:
         with:
           gradle-version: '8.7'
       - run: unzip ScreenGuard.zip
-      - run: cd ScreenGuard && gradle assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ScreenGuard-apk
-          path: ScreenGuard/app/build/outputs/apk/debug/app-debug.apk
+      - run: echo "$SIGN_KEY" | base64 -d > ScreenGuard/app/key.p12
+        env:
+          SIGN_KEY: ${{ secrets.SIGN_KEY }}
+      - run: cd ScreenGuard && gradle assembleRelease
+        env:
+          SIGN_PASS: ${{ secrets.SIGN_PASS }}
+      - run: gh release create "v$GITHUB_RUN_NUMBER" ScreenGuard/app/build/outputs/apk/release/app-release.apk --title "ScreenGuard $GITHUB_RUN_NUMBER" --notes "Android 11+"
+        env:
+          GH_TOKEN: ${{ github.token }}
